@@ -115,7 +115,7 @@ class CRGBLed
          */
         void runTests();
         /// @brief Show a short startup flash sequence.
-        void showStartupFlashLight(int nDelayBetweenFlashes);
+        void showStartupFlashLight(int nDelayBetweenFlashes = 250);
     private:
         /// @brief Run single-color diagnostics.
         void runSingleColorTests();
