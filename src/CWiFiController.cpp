@@ -177,7 +177,6 @@ void CWiFiController::readConfigFrom(JsonNode &oCfgNode) {
 void CWiFiController::insertComponentDiscovery(const char * pszComponentName, JsonNode & oComponentArea, CMQTTController * pController) {
     String strCompID = Appl.getDeviceID();
     strCompID += "-wifi-rssi";
-    (void) pController;
     char szValueTemplate[256];
     snprintf(szValueTemplate,sizeof(szValueTemplate),"{{ value_json.%s.rssi }}",pszComponentName ? pszComponentName : "");
     JsonNode * pSensor = oComponentArea.createObject("wifi-rssi");
@@ -189,6 +188,12 @@ void CWiFiController::insertComponentDiscovery(const char * pszComponentName, Js
     pSensor->setValue("unit_of_measurement", "dBm");
     pSensor->setValue("value_template" ,     szValueTemplate);
     pSensor->setValue("unique_id",           strCompID.c_str());
+    // The RSSI is part of the application status, published as heartbeat on
+    // <prefix>/info - not on the device state topic (shared default of the discovery).
+    if(pController) {
+        String strStateTopic = pController->Config.PublishTopicPrefix + "/" + MQTT_MSG_TOPIC_HEARTBEAT;
+        pSensor->setValue("state_topic", strStateTopic.c_str());
+    }
 }   
 
 /**

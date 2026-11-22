@@ -48,6 +48,9 @@
 #define MQTT_SEND_RETAINED         1
 #define MQTT_STATE_BOOTING         "booting"
 
+/// @brief Sub topic of the heartbeat (<prefix>/info) - carries the application status JSON.
+extern const char * MQTT_MSG_TOPIC_HEARTBEAT;
+
 class MQTTMessage;
 class CMQTTController;
 
