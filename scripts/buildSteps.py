@@ -139,6 +139,15 @@ def doesVersionMatch():
 
 
 
+# Is this a build on a CI system (GitHub Actions sets CI=true) ?
+# Can also be forced by setting PLIB_NO_BUILD_INCREMENT=1
+def isCIBuild():
+	for strVar in ("CI", "PLIB_NO_BUILD_INCREMENT"):
+		if os.environ.get(strVar, "").strip().lower() in ("1", "true", "yes"):
+			return True
+	return False
+
+
 def after_build(source, target, env):
 #	shutil.copy(firmware_source, 'bin/d1_mini-firmware.bin')
 	strTargetFile = getTargetFirmwareName(env)
@@ -172,6 +181,12 @@ def before_build(source, target, env):
 	# to avoid new compile if nothing changed...
 	if strEnv.endswith("_debug"):
 		print(' * - debug version detected... ')
+	elif isCIBuild():
+		# CI (i.e. GitHub Actions release build): the version is taken as committed
+		# in data/version.json - the build number will NOT be incremented, so the
+		# firmware version matches the release tag.
+		print(' * - CI build detected - using committed version (no increment)')
+		bHasChanged = True
 	else:
 		print(' * > incrementing build number...')
 		oVersion["build"] = oVersion["build"] + 1
