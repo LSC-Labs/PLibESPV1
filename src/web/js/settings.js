@@ -19,6 +19,8 @@ const APP_SETTINGS = {
         "GitHubPage": "https://github.com/LSC-Labs/PLibESPV1",
         "homePage": "https://github.com/LSC-Labs",
         "deployPage": "//lsc-labs.de/Software/PLibESP/Publish",
+        // "favicon": "Favicon",          // browser favicon: name of an svg icon definition (icons.d) or an url.
+                                            // if not set, the icon "Favicon" - or as fallback "MenuIcon" is used.
         "mailto":"office@lsc-labs.de?subject=$(prog_name) - v$(prog_ver)"
         
     },

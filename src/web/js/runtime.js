@@ -1251,8 +1251,12 @@ class CTemplates {
                 }
                 const NS = "http://www.w3.org/2000/svg";
                 oIcon = CElement.ceNS(NS,"svg"); 
-                for(const strData of oIconDef.data) {
-                    let oPath = CElement.ceNS(NS,"path").attr("d",strData);
+                // data entries are either the path ("d") as string, or an object
+                // with the path attributes, i.e. { "d": "M0...", "fill": "#c00" }
+                for(const eData of oIconDef.data) {
+                    let oPath = CElement.ceNS(NS,"path");
+                    if(Utils.isString(eData)) oPath.attr("d",eData);
+                    else oPath.setAttributes(eData);
                     oIcon.append(oPath);
                 }
                 // If a title definition is in place, set the title text...
@@ -1312,6 +1316,34 @@ class CTemplates {
         }
     }
 
+
+    /**
+     * Creates the url for a favicon.
+     * - eFavicon is the name of an svg icon definition (see settings "icons.d"),
+     *   the icon will be rendered as svg data url.
+     * - otherwise eFavicon is used as url (i.e. "img/favicon.png" or a data url)
+     * @param {string} eFavicon name of the icon definition or an url
+     * @returns the url to be used as favicon or null
+     */
+    createFaviconUrl(eFavicon) {
+        let strUrl = null;
+        if(Utils.isString(eFavicon) && eFavicon.length > 0) {
+            let oIconDef = this.getIconDef(eFavicon);
+            if(oIconDef) {
+                if(oIconDef.type == "svg") {
+                    let oSVG = this.createIcon(oIconDef).getBase();
+                    oSVG.setAttribute("xmlns","http://www.w3.org/2000/svg");
+                    // let the browser scale the icon...
+                    oSVG.removeAttribute("height");
+                    oSVG.removeAttribute("width");
+                    strUrl = "data:image/svg+xml," + encodeURIComponent(oSVG.outerHTML);
+                }
+            } else {
+                strUrl = eFavicon;
+            }
+        }
+        return strUrl;
+    }
 
     // #endregion
 
@@ -3006,6 +3038,7 @@ class CAppl {
         this.Vars.setDefaults();    // Default var definitions
         this.Vars.setPageVars();    // All VarTable elements from the current html page
         this.Vars.setVars(this.Settings.getSection("app")); // and the application specifc settings.
+        this.setFavicon();
         this.requestActDeviceStatus();
         // Prepare the translator and load the languages...
         // - initialize the menubar
@@ -3038,8 +3071,33 @@ class CAppl {
     }
 
 
+    /**
+     * Set the favicon of the browser (tab / bookmarks).
+     * Settings "app.favicon":
+     * - name of an svg icon definition in "icons.d" (i.e. "Favicon"), or
+     * - an url / data url of an image.
+     * If not set, the icon definition "Favicon" is used, or as fallback the "MenuIcon".
+     */
+    setFavicon() {
+        let oTemplates = new CTemplates(this.Settings,this.Vars);
+        let strFavicon = this.Settings.getData("app.favicon");
+        if(!strFavicon) strFavicon = oTemplates.findIconDef("Favicon") ? "Favicon" : "MenuIcon";
+        let strUrl = oTemplates.createFaviconUrl(strFavicon);
+        if(strUrl) {
+            let oLink = document.querySelector("link[rel~='icon']");
+            if(!oLink) {
+                oLink = document.createElement("link");
+                oLink.rel = "icon";
+                document.head.append(oLink);
+            }
+            if(strUrl.startsWith("data:image/svg")) oLink.type = "image/svg+xml";
+            else oLink.removeAttribute("type");
+            oLink.href = strUrl;
+        }
+    }
+
     // #region Views and operations on containers...
-    
+
     /**
      * If a new page comes in place, prepare the content so it can be used.
      * - create and replace Elements if needed,
