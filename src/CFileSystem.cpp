@@ -300,30 +300,167 @@ bool CFS::saveJsonContentToFile(const char* strFileName, JsonNode &oDoc) {
         ApplLogErrorWithParms(F("%s not saved - JSON text could not be created (heap ?)"), strFileName);
         return(false);
     }
-    // Write to a temporary file and replace the target afterwards - the old file
-    // stays intact until the new one is completely written.
-    String strTmpFile = String(strFileName) + ".tmp";
+    return(saveToFile(strFileName, (const uint8_t *) pszData, nLen));
+}
+
+/**
+ * @brief Saves a byte array to a file.
+ *
+ * The data is written to a temporary file first, which replaces the target
+ * afterwards - the old file stays intact until the new one is completely written
+ * (a reset or a full file system during the write does not destroy the old file).
+ *
+ * @param pszFileName File path to write.
+ * @param pData Data to write (may be nullptr if nDataLen is 0 - creates an empty file).
+ * @param nDataLen Number of bytes to write.
+ * @return true when the file was written completely.
+ */
+bool CFS::saveToFile(const char *pszFileName, const uint8_t *pData, size_t nDataLen) {
+    if(!pszFileName || !*pszFileName) return(false);
+    if(!pData && nDataLen > 0) return(false);
+    String strTmpFile = String(pszFileName) + ".tmp";
     bool bResult = false;
     File oFile = LittleFS.open(strTmpFile.c_str(), "w");
     if (oFile) {
-        bResult = oFile.write((const uint8_t *) pszData, nLen) == nLen;
+        bResult = nDataLen == 0 || oFile.write(pData, nDataLen) == nDataLen;
         oFile.close();
     }
     if(bResult) {
         // littlefs replaces an existing target in one step
-        bResult = LittleFS.rename(strTmpFile.c_str(), strFileName);
+        bResult = LittleFS.rename(strTmpFile.c_str(), pszFileName);
         if(!bResult) {
             // Fallback for file systems, that do not replace an existing target
-            LittleFS.remove(strFileName);
-            bResult = LittleFS.rename(strTmpFile.c_str(), strFileName);
+            LittleFS.remove(pszFileName);
+            bResult = LittleFS.rename(strTmpFile.c_str(), pszFileName);
         }
     }
     if(!bResult) {
         LittleFS.remove(strTmpFile.c_str());
-        ApplLogErrorWithParms(F("%s could not be written"), strFileName);
+        ApplLogErrorWithParms(F("%s could not be written"), pszFileName);
     }
     return(bResult);
 }
+
+/**
+ * @brief Saves a zero-terminated text to a file (without the terminator).
+ * @param pszFileName File path to write.
+ * @param pszData Text to write - nullptr creates an empty file.
+ * @return true when the file was written completely.
+ */
+bool CFS::saveToFile(const char *pszFileName, const char *pszData) {
+    return(saveToFile(pszFileName, (const uint8_t *) pszData, pszData ? strlen(pszData) : 0));
+}
+
+/**
+ * @brief Saves a String to a file.
+ * @param pszFileName File path to write.
+ * @param strData Text to write.
+ * @return true when the file was written completely.
+ */
+bool CFS::saveToFile(const char *pszFileName, const String &strData) {
+    return(saveToFile(pszFileName, (const uint8_t *) strData.c_str(), strData.length()));
+}
+
+#pragma region Flash string (F("")) overloads
+/*
+ * LittleFS can not read file names from flash (exception 3). The overloads
+ * copy the flash string into a RAM String and call the RAM version.
+ * A nullptr stays nullptr, so the RAM versions handle it as before.
+ */
+namespace {
+    /// @brief Flash string as RAM String (empty for nullptr).
+    inline String toRam(const __FlashStringHelper *pszFlash) {
+        return(pszFlash ? String(pszFlash) : String());
+    }
+    /// @brief C string of the RAM copy, nullptr if the flash pointer is nullptr.
+    inline const char * ramPtr(const __FlashStringHelper *pszFlash, const String &strRam) {
+        return(pszFlash ? strRam.c_str() : nullptr);
+    }
+}
+
+bool CFS::fileExists(const __FlashStringHelper *pszFileName) {
+    String strName = toRam(pszFileName);
+    return(fileExists(ramPtr(pszFileName,strName)));
+}
+
+void CFS::deleteFile(const __FlashStringHelper *pszFileName) {
+    String strName = toRam(pszFileName);
+    deleteFile(ramPtr(pszFileName,strName));
+}
+
+void CFS::deleteAllFilesOnPath(const __FlashStringHelper *pszPath) {
+    String strPath = toRam(pszPath);
+    deleteAllFilesOnPath(ramPtr(pszPath,strPath));
+}
+
+size_t CFS::getFileSize(const __FlashStringHelper *pszFileName) {
+    String strName = toRam(pszFileName);
+    return(getFileSize(ramPtr(pszFileName,strName)));
+}
+
+size_t CFS::loadFileToBuffer(const __FlashStringHelper *pszFileName, std::unique_ptr<char[]> &pData) {
+    if(!pszFileName) return(0);
+    String strName = toRam(pszFileName);
+    return(loadFileToBuffer(strName.c_str(),pData));
+}
+
+bool CFS::loadFileToString(const __FlashStringHelper *pszFileName, String &strResult) {
+    if(!pszFileName) return(false);
+    String strName = toRam(pszFileName);
+    return(loadFileToString(strName.c_str(),strResult));
+}
+
+bool CFS::loadJsonContentFromFile(const __FlashStringHelper *pszFileName, JsonNode &oDoc) {
+    if(!pszFileName) return(false);
+    String strName = toRam(pszFileName);
+    return(loadJsonContentFromFile(strName.c_str(),oDoc));
+}
+
+bool CFS::saveJsonContentToFile(const __FlashStringHelper *pszFileName, JsonNode &oDoc) {
+    String strName = toRam(pszFileName);
+    return(saveJsonContentToFile(ramPtr(pszFileName,strName),oDoc));
+}
+
+bool CFS::saveToFile(const __FlashStringHelper *pszFileName, const uint8_t *pData, size_t nDataLen) {
+    String strName = toRam(pszFileName);
+    return(saveToFile(ramPtr(pszFileName,strName),pData,nDataLen));
+}
+
+bool CFS::saveToFile(const __FlashStringHelper *pszFileName, const char *pszData) {
+    String strName = toRam(pszFileName);
+    return(saveToFile(ramPtr(pszFileName,strName),pszData));
+}
+
+bool CFS::saveToFile(const __FlashStringHelper *pszFileName, const String &strData) {
+    String strName = toRam(pszFileName);
+    return(saveToFile(ramPtr(pszFileName,strName),strData));
+}
+
+/**
+ * @brief Saves a text stored in flash (F("")) to a file.
+ * The text is copied into RAM first - nullptr creates an empty file.
+ */
+bool CFS::saveToFile(const char *pszFileName, const __FlashStringHelper *pszData) {
+    String strData = toRam(pszData);
+    return(saveToFile(pszFileName,strData));
+}
+
+bool CFS::saveToFile(const __FlashStringHelper *pszFileName, const __FlashStringHelper *pszData) {
+    String strName = toRam(pszFileName);
+    String strData = toRam(pszData);
+    return(saveToFile(ramPtr(pszFileName,strName),strData));
+}
+
+bool CFS::getFileList(JsonNode &oDirDoc, const __FlashStringHelper *pszPath) {
+    String strPath = toRam(pszPath);
+    return(getFileList(oDirDoc,ramPtr(pszPath,strPath)));
+}
+
+String CFS::getFileList(const __FlashStringHelper *pszPath) {
+    String strPath = toRam(pszPath);
+    return(getFileList(ramPtr(pszPath,strPath)));
+}
+#pragma endregion
 
 /**
  * @brief Loads a JSON file and parses it into a JsonNode.
